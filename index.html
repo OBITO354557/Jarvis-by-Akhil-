@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Li Shake</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+  color: #fff;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem;
+}
+h1 {
+  font-size: 3.5rem;
+  margin-bottom: 0.5rem;
+  background: linear-gradient(to right, #00d2ff, #3a7bd5);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 3px;
+}
+.subtitle { color: #aaa; margin-bottom: 2rem; font-size: 1.1rem; }
+.game-container {
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px;
+  padding: 2rem 2.5rem;
+  width: 100%;
+  max-width: 600px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}
+.stats {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+  font-size: 1rem;
+  color: #bbb;
+}
+.stat-value { color: #00d2ff; font-weight: bold; font-size: 1.2rem; }
+.scrambled-word {
+  font-size: 2.5rem;
+  text-align: center;
+  letter-spacing: 8px;
+  margin: 2rem 0;
+  color: #fff;
+  text-shadow: 0 0 20px rgba(0,210,255,0.5);
+  font-weight: bold;
+}
+input[type="text"] {
+  width: 100%;
+  padding: 1rem;
+  font-size: 1.2rem;
+  border: 2px solid rgba(255,255,255,0.2);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+  text-align: center;
+  letter-spacing: 4px;
+  outline: none;
+  transition: border-color 0.3s;
+}
+input[type="text"]:focus { border-color: #00d2ff; }
+button {
+  width: 100%;
+  padding: 1rem;
+  font-size: 1.1rem;
+  margin-top: 1rem;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+button:hover { transform: translateY(-2px); }
+.btn-primary {
+  background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+  color: #fff;
+  box-shadow: 0 4px 15px rgba(0,210,255,0.4);
+}
+.btn-secondary {
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.2);
+}
+.feedback {
+  text-align: center;
+  margin-top: 1rem;
+  font-size: 1.1rem;
+  min-height: 1.5rem;
+}
+.feedback.correct { color: #00ff88; }
+.feedback.wrong { color: #ff4444; }
+.hint {
+  text-align: center;
+  margin-top: 0.75rem;
+  color: #888;
+  font-size: 0.95rem;
+}
+.hint span { color: #ffd700; }
+.shake {
+  animation: shake 0.5s;
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-10px); }
+  75% { transform: translateX(10px); }
+}
+</style>
+</head>
+<body>
+  <h1>LI SHAKE</h1>
+  <p class="subtitle">Unscramble the letters to find the word</p>
+  <div class="game-container">
+    <div class="stats">
+      <div>Score: <span class="stat-value" id="score">0</span></div>
+      <div>Level: <span class="stat-value" id="level">1</span></div>
+      <div>Time: <span class="stat-value" id="timer">30</span>s</div>
+    </div>
+    <div class="scrambled-word" id="scrambled">LOADING...</div>
+    <input type="text" id="guess" placeholder="Type your answer..." autocomplete="off">
+    <button class="btn-primary" id="submitBtn">Submit</button>
+    <button class="btn-secondary" id="hintBtn">Hint (-3 pts)</button>
+    <div class="feedback" id="feedback"></div>
+    <div class="hint" id="hintText"></div>
+  </div>
+
+<script>
+const words = [
+  { word: "APPLE", hint: "A red or green fruit" },
+  { word: "HOUSE", hint: "A place where people live" },
+  { word: "WATER", hint: "Essential for life, H2O" },
+  { word: "PLANT", hint: "Grows in soil, needs sunlight" },
+  { word: "MUSIC", hint: "Art of combining sounds" },
+  { word: "CLOUD", hint: "White and fluffy in the sky" },
+  { word: "LIGHT", hint: "Opposite of darkness" },
+  { word: "BEACH", hint: "Sandy shore by the sea" },
+  { word: "TIGER", hint: "Orange striped big cat" },
+  { word: "PIANO", hint: "Musical instrument with keys" },
+  { word: "OCEAN", hint: "Vast body of saltwater" },
+  { word: "BRAIN", hint: "Control center of your body" },
+  { word: "CLOCK", hint: "Tells you the time" },
+  { word: "STORM", hint: "Heavy rain and thunder" },
+  { word: "GHOST", hint: "Spooky, invisible spirit" },
+  { word: "FLAME", hint: "Fire with bright light" },
+  { word: "ROBOT", hint: "Mechanical human-like machine" },
+  { word: "SPACE", hint: "The final frontier" },
+  { word: "SNAKE", hint: "Long reptile without legs" },
+  { word: "DREAM", hint: "What you do while sleeping" }
+];
+
+let currentWord, score, level, timeLeft, timerInterval, hintsUsed;
+
+function shuffleWord(word) {
+  let arr = word.split('');
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  let shuffled = arr.join('');
+  while (shuffled === word) shuffleWord(word);
+  return shuffled;
+}
+
+function newRound() {
+  currentWord = words[Math.floor(Math.random() * words.length)];
+  hintsUsed = false;
+  document.getElementById('scrambled').textContent = shuffleWord(currentWord.word);
+  document.getElementById('guess').value = '';
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = 'feedback';
+  document.getElementById('hintText').textContent = '';
+  document.getElementById('guess').focus();
+}
+
+function updateStats() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('level').textContent = level;
+  document.getElementById('timer').textContent = timeLeft;
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  timeLeft = 30;
+  updateStats();
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    updateStats();
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      document.getElementById('feedback').textContent = `Time's up! The word was ${currentWord.word}`;
+      document.getElementById('feedback').className = 'feedback wrong';
+      setTimeout(newRound, 2000);
+    }
+  }, 1000);
+}
+
+function checkAnswer() {
+  const guess = document.getElementById('guess').value.trim().toUpperCase();
+  if (!guess) return;
+  if (guess === currentWord.word) {
+    const bonus = hintsUsed ? 5 : 10;
+    const timeBonus = timeLeft;
+    score += bonus + timeBonus;
+    level++;
+    document.getElementById('feedback').textContent = `Correct! +${bonus + timeBonus} pts`;
+    document.getElementById('feedback').className = 'feedback correct';
+    startTimer();
+    newRound();
+  } else {
+    document.getElementById('feedback').textContent = 'Wrong! Try again';
+    document.getElementById('feedback').className = 'feedback wrong';
+    const container = document.querySelector('.game-container');
+    container.classList.add('shake');
+    setTimeout(() => container.classList.remove('shake'), 500);
+    document.getElementById('guess').value = '';
+  }
+}
+
+function showHint() {
+  if (hintsUsed) return;
+  hintsUsed = true;
+  score = Math.max(0, score - 3);
+  updateStats();
+  document.getElementById('hintText').innerHTML = `Hint: <span>${currentWord.hint}</span>`;
+}
+
+document.getElementById('submitBtn').addEventListener('click', checkAnswer);
+document.getElementById('hintBtn').addEventListener('click', showHint);
+document.getElementById('guess').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') checkAnswer();
+});
+
+score = 0; level = 1;
+newRound();
+startTimer();
+</script>
+</body>
+</html>
